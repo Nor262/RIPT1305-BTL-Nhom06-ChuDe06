@@ -34,8 +34,8 @@ CREATE TABLE IF NOT EXISTS send_log (
     message_id CHAR(36) NOT NULL,
     scenario VARCHAR(32) NOT NULL DEFAULT 'MANUAL',
     mode ENUM('SYNC', 'ASYNC') NOT NULL,
-    sent_at DATETIME NOT NULL,
-    acked_at DATETIME NULL,
+    sent_at DATETIME(6) NOT NULL,
+    acked_at DATETIME(6) NULL,
     academic_ack_ms DOUBLE NULL,
     send_status ENUM(
         'HTTP_OK',
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS fees (
     student_id VARCHAR(20) NOT NULL,
     course_id VARCHAR(20) NOT NULL,
     amount DECIMAL(12, 2) NOT NULL,
-    created_at DATETIME NOT NULL,
+    created_at DATETIME(6) NOT NULL,
     processed_mode ENUM('SYNC', 'ASYNC') NOT NULL,
     scenario VARCHAR(32) NOT NULL DEFAULT 'MANUAL',
     UNIQUE KEY uq_fees_message_id (message_id),
@@ -74,9 +74,9 @@ CREATE TABLE IF NOT EXISTS integration_log (
     message_id CHAR(36) NULL,
     scenario VARCHAR(32) NOT NULL DEFAULT 'MANUAL',
     mode ENUM('SYNC', 'ASYNC') NOT NULL,
-    sent_at DATETIME NULL,
-    received_at DATETIME NOT NULL,
-    processed_at DATETIME NULL,
+    sent_at DATETIME(6) NULL,
+    received_at DATETIME(6) NOT NULL,
+    processed_at DATETIME(6) NULL,
     redelivered TINYINT(1) NOT NULL DEFAULT 0,
     status ENUM(
         'SUCCESS',
@@ -90,3 +90,13 @@ CREATE TABLE IF NOT EXISTS integration_log (
     INDEX idx_ilog_scenario_mode (scenario, mode)
 ) ENGINE=InnoDB;
 
+-- -----------------------------------------------------------------------------
+-- Least-privilege MySQL accounts (Academic cannot access finance_db & vice versa)
+-- -----------------------------------------------------------------------------
+CREATE USER IF NOT EXISTS 'academic_user'@'%' IDENTIFIED BY 'academic_pass';
+GRANT ALL PRIVILEGES ON academic_db.* TO 'academic_user'@'%';
+
+CREATE USER IF NOT EXISTS 'finance_user'@'%' IDENTIFIED BY 'finance_pass';
+GRANT ALL PRIVILEGES ON finance_db.* TO 'finance_user'@'%';
+
+FLUSH PRIVILEGES;
