@@ -65,6 +65,7 @@ CREATE TABLE IF NOT EXISTS fees (
     created_at DATETIME(6) NOT NULL,
     processed_mode ENUM('SYNC', 'ASYNC') NOT NULL,
     scenario VARCHAR(32) NOT NULL DEFAULT 'MANUAL',
+    CONSTRAINT chk_fees_amount_positive CHECK (amount > 0),
     UNIQUE KEY uq_fees_message_id (message_id),
     INDEX idx_fees_scenario (scenario)
 ) ENGINE=InnoDB;
