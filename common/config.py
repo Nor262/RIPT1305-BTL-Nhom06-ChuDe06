@@ -57,3 +57,39 @@ def get_mysql_config(database: Optional[str] = None, role: str = "admin") -> dic
     return cfg
 
 
+def get_mysql_connection(
+    database: Optional[str] = None, role: str = "admin"
+) -> pymysql.connections.Connection:
+    """Open a PyMySQL transactional connection with DictCursor."""
+    cfg = get_mysql_config(database=database, role=role)
+    return pymysql.connect(**cfg, cursorclass=pymysql.cursors.DictCursor)
+
+
+def get_rabbitmq_config() -> dict:
+    """Return RabbitMQ AMQP connection parameters."""
+    return {
+        "host": os.getenv("RABBITMQ_HOST", "127.0.0.1"),
+        "port": int(os.getenv("RABBITMQ_PORT", "5672")),
+        "user": os.getenv("RABBITMQ_USER", "guest"),
+        "password": os.getenv("RABBITMQ_PASS", "guest"),
+    }
+
+
+def get_finance_api_url() -> str:
+    return os.getenv("FINANCE_API_URL", "http://127.0.0.1:8000").rstrip("/")
+
+
+def get_delay_ms() -> int:
+    return max(0, int(os.getenv("FINANCE_DELAY_MS", "50")))
+
+
+def is_auto_ack() -> bool:
+    return _env_bool("AUTO_ACK", False)
+
+
+def is_crash_before_ack() -> bool:
+    return _env_bool("CRASH_BEFORE_ACK", False)
+
+
+def is_crash_during_process() -> bool:
+    return _env_bool("CRASH_DURING_PROCESS", False)
