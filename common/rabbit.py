@@ -28,3 +28,6 @@ def get_connection(heartbeat: int = 30) -> pika.BlockingConnection:
     return pika.BlockingConnection(params)
 
 
+
+def declare_topology(channel) -> None:
+    channel.queue_declare(queue='fee.create', durable=True)
