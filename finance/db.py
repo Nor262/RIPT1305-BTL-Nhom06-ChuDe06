@@ -44,3 +44,125 @@ def check_health() -> bool:
     return bool(row and row.get("ok") == 1)
 
 
+def _insert_integration_log(
+    cur: pymysql.cursors.Cursor,
+    *,
+    message_id: Optional[str],
+    scenario: str,
+    mode: str,
+    sent_at: Optional[datetime],
+    received_at: datetime,
+    processed_at: Optional[datetime],
+    redelivered: bool,
+    status: str,
+    note: Optional[str],
+) -> None:
+    safe_msg_id = (
+        message_id.strip()
+        if isinstance(message_id, str) and 1 <= len(message_id.strip()) <= 36
+        else None
+    )
+    safe_scenario = (
+        scenario.strip()[:32]
+        if isinstance(scenario, str) and scenario.strip()
+        else "MANUAL"
+    )
+    cur.execute(
+        """
+        INSERT INTO integration_log (
+            message_id, scenario, mode, sent_at, received_at,
+            processed_at, redelivered, status, note
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """,
+        (
+            safe_msg_id,
+            safe_scenario,
+            mode,
+            to_mysql_dt(sent_at),
+            to_mysql_dt(received_at),
+            to_mysql_dt(processed_at),
+            1 if redelivered else 0,
+            status,
+            note,
+        ),
+    )
+
+
+def save_fee_and_log(
+    msg: FeeMessage,
+    mode: str,
+    received_at: datetime,
+    redelivered: bool,
+) -> tuple[str, Optional[int], datetime]:
+    """Persist fee and audit log in a single atomic transaction.
+
+    On MySQL 1062 (duplicate message_id), rolls back Transaction 1 and records
+    `DUPLICATE_SKIPPED` in a separate Transaction 2.
+    """
+    conn = get_finance_connection()
+    try:
+        processed_at = utc_now()
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO fees (
+                    message_id, student_id, course_id, amount,
+                    created_at, processed_mode, scenario
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    msg.message_id,
+                    msg.student_id,
+                    msg.course_id,
+                    msg.amount,
+                    to_mysql_dt(msg.created_at),
+                    mode,
+                    msg.scenario,
+                ),
+            )
+            fee_id = int(cur.lastrowid)
+            status = "REDELIVERED" if redelivered else "SUCCESS"
+            note = (
+                "Redelivered message inserted into fees (prior attempt uncommitted or UNIQUE disabled)"
+                if redelivered
+                else None
+            )
+            _insert_integration_log(
+                cur,
+                message_id=msg.message_id,
+                scenario=msg.scenario,
+                mode=mode,
+                sent_at=msg.created_at,
+                received_at=received_at,
+                processed_at=processed_at,
+                redelivered=redelivered,
+                status=status,
+                note=note,
+            )
+        conn.commit()
+        return status, fee_id, processed_at
+    except pymysql.err.IntegrityError as exc:
+        conn.rollback()
+        if exc.args and exc.args[0] == 1062:
+            processed_at = utc_now()
+            with conn.cursor() as cur:
+                _insert_integration_log(
+                    cur,
+                    message_id=msg.message_id,
+                    scenario=msg.scenario,
+                    mode=mode,
+                    sent_at=msg.created_at,
+                    received_at=received_at,
+                    processed_at=processed_at,
+                    redelivered=redelivered,
+                    status="DUPLICATE_SKIPPED",
+                    note="Duplicate message_id blocked by UNIQUE constraint",
+                )
+            conn.commit()
+            return "DUPLICATE_SKIPPED", None, processed_at
+        raise
+    except Exception:
+        conn.rollback()
+        raise
+
+
