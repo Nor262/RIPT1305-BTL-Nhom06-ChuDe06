@@ -220,3 +220,52 @@ def log_failed_processing(
     conn.commit()
 
 
+def list_fees(limit: int = 50, scenario: Optional[str] = None) -> list[dict[str, Any]]:
+    """Fetch recent rows from finance_db.fees with UTC ISO timestamps."""
+    conn = get_finance_connection()
+    where_sql = "WHERE scenario = %s" if scenario else ""
+    params: tuple[Any, ...] = (scenario, limit) if scenario else (limit,)
+    with conn.cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT fee_id, message_id, student_id, course_id,
+                   CAST(amount AS CHAR) AS amount, created_at,
+                   processed_mode, scenario
+            FROM fees
+            {where_sql}
+            ORDER BY fee_id DESC
+            LIMIT %s
+            """,
+            params,
+        )
+        rows = list(cur.fetchall())
+    conn.commit()
+    for row in rows:
+        row["created_at"] = to_iso_utc(row.get("created_at"))
+    return rows
+
+
+def list_logs(limit: int = 50, scenario: Optional[str] = None) -> list[dict[str, Any]]:
+    """Fetch recent rows from finance_db.integration_log with UTC ISO timestamps."""
+    conn = get_finance_connection()
+    where_sql = "WHERE scenario = %s" if scenario else ""
+    params: tuple[Any, ...] = (scenario, limit) if scenario else (limit,)
+    with conn.cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT log_id, message_id, scenario, mode, sent_at,
+                   received_at, processed_at, redelivered, status, note
+            FROM integration_log
+            {where_sql}
+            ORDER BY log_id DESC
+            LIMIT %s
+            """,
+            params,
+        )
+        rows = list(cur.fetchall())
+    conn.commit()
+    for row in rows:
+        row["sent_at"] = to_iso_utc(row.get("sent_at"))
+        row["received_at"] = to_iso_utc(row.get("received_at"))
+        row["processed_at"] = to_iso_utc(row.get("processed_at"))
+    return rows
