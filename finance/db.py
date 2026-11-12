@@ -166,3 +166,57 @@ def save_fee_and_log(
         raise
 
 
+def log_invalid_payload(
+    mode: str,
+    raw_body: str,
+    error_msg: str,
+    received_at: datetime,
+    scenario: str = "MANUAL",
+    message_id: Optional[str] = None,
+) -> None:
+    """Record an invalid payload event in finance_db.integration_log."""
+    conn = get_finance_connection()
+    note = f"{error_msg} | raw={raw_body[:400]}"
+    with conn.cursor() as cur:
+        _insert_integration_log(
+            cur,
+            message_id=message_id,
+            scenario=scenario,
+            mode=mode,
+            sent_at=None,
+            received_at=received_at,
+            processed_at=utc_now(),
+            redelivered=False,
+            status="INVALID_PAYLOAD",
+            note=note,
+        )
+    conn.commit()
+
+
+def log_failed_processing(
+    mode: str,
+    message_id: Optional[str],
+    scenario: str,
+    sent_at: Optional[datetime],
+    received_at: datetime,
+    redelivered: bool,
+    error_msg: str,
+) -> None:
+    """Record a non-recoverable DB processing failure as status=FAILED."""
+    conn = get_finance_connection()
+    with conn.cursor() as cur:
+        _insert_integration_log(
+            cur,
+            message_id=message_id,
+            scenario=scenario,
+            mode=mode,
+            sent_at=sent_at,
+            received_at=received_at,
+            processed_at=utc_now(),
+            redelivered=redelivered,
+            status="FAILED",
+            note=error_msg[:500],
+        )
+    conn.commit()
+
+
