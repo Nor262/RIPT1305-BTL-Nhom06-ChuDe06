@@ -48,3 +48,62 @@ def health() -> dict:
     }
 
 
+@app.post("/api/fees")
+def create_fee(payload: FeeMessage) -> JSONResponse:
+    """Synchronously create a fee record and write integration_log."""
+    received_at = utc_now()
+    delay_ms = get_delay_ms()
+    if delay_ms > 0:
+        time.sleep(delay_ms / 1000.0)
+
+    try:
+        result_status, fee_id, processed_at = save_fee_and_log(
+            msg=payload,
+            mode="SYNC",
+            received_at=received_at,
+            redelivered=False,
+        )
+    except pymysql.err.DataError as exc:
+        try:
+            log_failed_processing(
+                mode="SYNC",
+                message_id=payload.message_id,
+                scenario=payload.scenario,
+                sent_at=payload.created_at,
+                received_at=received_at,
+                redelivered=False,
+                error_msg=f"DataError: {exc}",
+            )
+        except Exception:
+            pass
+        raise HTTPException(status_code=422, detail=f"Invalid DB value: {exc}") from exc
+    except Exception as exc:
+        try:
+            log_failed_processing(
+                mode="SYNC",
+                message_id=payload.message_id,
+                scenario=payload.scenario,
+                sent_at=payload.created_at,
+                received_at=received_at,
+                redelivered=False,
+                error_msg=str(exc),
+            )
+        except Exception:
+            pass
+        raise HTTPException(status_code=503, detail=f"Database error: {exc}") from exc
+
+    http_code = 201 if result_status == "SUCCESS" else 200
+    return JSONResponse(
+        status_code=http_code,
+        content={
+            "status": result_status,
+            "fee_id": fee_id,
+            "message_id": payload.message_id,
+            "scenario": payload.scenario,
+            "sent_at": payload.created_at.isoformat(),
+            "received_at": received_at.isoformat(),
+            "processed_at": processed_at.isoformat(),
+        },
+    )
+
+
