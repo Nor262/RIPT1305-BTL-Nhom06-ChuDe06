@@ -30,6 +30,41 @@ app = FastAPI(
 )
 
 
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """Log invalid POST /api/fees payloads off the event loop and return JSON 422."""
+    if request.method == "POST" and request.url.path == "/api/fees":
+        received_at = utc_now()
+        raw_bytes = await request.body()
+        raw_text = raw_bytes.decode("utf-8", errors="replace")
+        msg_id, scenario = extract_raw_metadata(
+            raw_text,
+            default_scenario=request.headers.get("X-Scenario", "MANUAL"),
+        )
+        try:
+            await run_in_threadpool(
+                log_invalid_payload,
+                mode="SYNC",
+                raw_body=raw_text,
+                error_msg=str(exc.errors()),
+                received_at=received_at,
+                scenario=scenario,
+                message_id=msg_id,
+            )
+        except Exception as log_exc:
+            print(f"[Finance-API] Failed to log invalid payload: {log_exc}", flush=True)
+
+    return JSONResponse(
+        status_code=422,
+        content={
+            "status": "INVALID_PAYLOAD",
+            "detail": jsonable_encoder(exc.errors()),
+        },
+    )
+
+
 @app.get("/health")
 def health() -> dict:
     """Check Finance DB readiness and report configured simulated processing delay."""
@@ -107,3 +142,21 @@ def create_fee(payload: FeeMessage) -> JSONResponse:
     )
 
 
+@app.get("/api/fees")
+def get_fees(
+    limit: int = Query(default=50, ge=1, le=500),
+    scenario: Optional[str] = Query(default=None),
+) -> dict:
+    """List persisted fee records from finance_db."""
+    rows = list_fees(limit=limit, scenario=scenario)
+    return {"count": len(rows), "items": rows}
+
+
+@app.get("/api/logs")
+def get_logs(
+    limit: int = Query(default=50, ge=1, le=500),
+    scenario: Optional[str] = Query(default=None),
+) -> dict:
+    """List append-only integration logs from finance_db."""
+    rows = list_logs(limit=limit, scenario=scenario)
+    return {"count": len(rows), "items": rows}
