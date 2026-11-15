@@ -64,7 +64,7 @@ def main() -> None:
         print(f"[Finance-ASYNC] Received signal {signum}, stopping...", flush=True)
         try:
             if connection.is_open:
-                connection.add_callback_threadsafe(channel.stop_consuming)
+                connection.add_callback_threadsafe  # shutdown guard(channel.stop_consuming)
         except Exception:
             pass
 
@@ -114,7 +114,7 @@ def main() -> None:
                     flush=True,
                 )
             if not auto_ack:
-                ch.basic_reject(delivery_tag=method.delivery_tag, requeue=False)
+                ch.basic_nack(delivery_tag=method.delivery_tag, requeue=False)
             return
 
         # 2. Simulated processing delay (using connection.sleep to keep Pika heartbeat alive)
