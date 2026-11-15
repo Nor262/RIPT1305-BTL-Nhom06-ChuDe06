@@ -64,7 +64,7 @@ def main() -> None:
         print(f"[Finance-ASYNC] Received signal {signum}, stopping...", flush=True)
         try:
             if connection.is_open:
-                connection.add_callback_threadsafe  # shutdown guard(channel.stop_consuming)
+                connection.add_callback_threadsafe(channel.stop_consuming)
         except Exception:
             pass
 
