@@ -128,3 +128,68 @@ def prepare_send_items(
     return items
 
 
+def record_send_logs_batch(entries: list[SendLogEntry]) -> None:
+    """Persist send_log rows in a single batch transaction after the send loop."""
+    if not entries:
+        return
+    conn = get_academic_connection()
+    rows = [
+        (
+            e.message_id[:36],
+            e.scenario[:32],
+            e.mode,
+            to_mysql_dt(e.sent_at),
+            to_mysql_dt(e.acked_at),
+            e.academic_ack_ms,
+            e.send_status,
+            e.http_status,
+            e.note,
+        )
+        for e in entries
+    ]
+    with conn.cursor() as cur:
+        cur.executemany(
+            """
+            INSERT INTO send_log (
+                message_id, scenario, mode, sent_at, acked_at,
+                academic_ack_ms, send_status, http_status, note
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            rows,
+        )
+    conn.commit()
+
+
+def percentile(values: list[float], pct: float) -> float:
+    """Compute linear-interpolated percentile on a non-empty list of floats."""
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    if len(ordered) == 1:
+        return ordered[0]
+    rank = (pct / 100.0) * (len(ordered) - 1)
+    lo = math.floor(rank)
+    hi = math.ceil(rank)
+    if lo == hi:
+        return ordered[lo]
+    return ordered[lo] + (ordered[hi] - ordered[lo]) * (rank - lo)
+
+
+def print_summary(
+    label: str,
+    scenario: str,
+    ok_count: int,
+    fail_count: int,
+    latencies_ms: list[float],
+    wall_ms: float,
+) -> None:
+    """Print execution and latency summary to stdout."""
+    avg_ms = sum(latencies_ms) / len(latencies_ms) if latencies_ms else 0.0
+    p50_ms = percentile(latencies_ms, 50)
+    p95_ms = percentile(latencies_ms, 95)
+    print(
+        f"[{label}] scenario={scenario} | ok={ok_count} | fail={fail_count} | "
+        f"wall_ms={wall_ms:.2f} | ack_avg={avg_ms:.2f}ms | "
+        f"ack_p50={p50_ms:.2f}ms | ack_p95={p95_ms:.2f}ms",
+        flush=True,
+    )
