@@ -127,7 +127,7 @@ def main() -> int:
                         sent_at,
                         None,
                         (time.perf_counter() - t0) * 1000.0,
-                        "HTTP_ERROR",
+                        "CONN_REFUSED",
                         None,
                         str(exc)[:300],
                     )
