@@ -205,3 +205,158 @@ def purge_queues() -> None:
             conn.close()
 
 
+def delete_queues() -> None:
+    """Delete main queue, DLQ, and DLX (remedy for 406 PRECONDITION_FAILED)."""
+    conn = get_connection()
+    try:
+        for q in (MAIN_QUEUE, DLQ_NAME):
+            ch = conn.channel()
+            try:
+                ch.queue_delete(queue=q)
+            except Exception as exc:
+                print(f"[db_helper] Warning deleting queue '{q}': {exc}", file=sys.stderr)
+            finally:
+                if ch.is_open:
+                    ch.close()
+        ch = conn.channel()
+        try:
+            ch.exchange_delete(exchange=DLX_NAME)
+        except Exception as exc:
+            print(f"[db_helper] Warning deleting exchange '{DLX_NAME}': {exc}", file=sys.stderr)
+        finally:
+            if ch.is_open:
+                ch.close()
+        print(
+            f"[db_helper] Deleted queues ({MAIN_QUEUE}, {DLQ_NAME}) and exchange ({DLX_NAME}).",
+            flush=True,
+        )
+    finally:
+        if conn.is_open:
+            conn.close()
+
+
+def assert_no_consumers() -> None:
+    """Fail fast if an external consumer is currently attached to MAIN_QUEUE."""
+    conn = get_connection()
+    try:
+        ch = conn.channel()
+        try:
+            res = ch.queue_declare(queue=MAIN_QUEUE, passive=True)
+            consumers = int(res.method.consumer_count)
+        except pika.exceptions.ChannelClosedByBroker as exc:
+            if exc.reply_code == 404:
+                consumers = 0
+            else:
+                raise
+        if consumers > 0:
+            raise RuntimeError(
+                f"Detected {consumers} active consumer(s) already attached to '{MAIN_QUEUE}'. "
+                "Stop any manually running `python -m finance.consumer` before running automated tests."
+            )
+    finally:
+        if conn.is_open:
+            conn.close()
+
+
+def get_queue_depth(queue_name: str) -> int:
+    """Return real-time ready message count from RabbitMQ via passive queue_declare."""
+    conn = get_connection()
+    try:
+        ch = conn.channel()
+        try:
+            res = ch.queue_declare(queue=queue_name, passive=True)
+            return int(res.method.message_count)
+        except pika.exceptions.ChannelClosedByBroker as exc:
+            if exc.reply_code == 404:
+                return 0
+            raise
+    finally:
+        if conn.is_open:
+            conn.close()
+
+
+def wait_scenario(scenario: str, expected: int, timeout_sec: float) -> None:
+    """Poll finance_db.integration_log until at least `expected` rows exist with processed_at set."""
+    deadline = time.monotonic() + timeout_sec
+    count = 0
+    while time.monotonic() < deadline:
+        conn = _conn("finance_db")
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT COUNT(*) AS cnt
+                    FROM integration_log
+                    WHERE scenario = %s AND processed_at IS NOT NULL
+                    """,
+                    (scenario,),
+                )
+                row = cur.fetchone()
+                count = int(row["cnt"]) if row else 0
+        finally:
+            conn.close()
+        if count >= expected:
+            print(
+                f"[db_helper] Scenario {scenario}: observed {count}/{expected} log rows.",
+                flush=True,
+            )
+            return
+        time.sleep(0.15)
+    raise RuntimeError(
+        f"Timed out after {timeout_sec}s waiting for scenario={scenario}: "
+        f"got {count}, expected >= {expected}"
+    )
+
+
+def show_scenario(scenario: str) -> None:
+    """Print detailed Academic send_log, Finance fees, and integration_log for scenario."""
+    conn = _conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, message_id, mode, send_status, http_status,
+                       ROUND(academic_ack_ms, 2) AS ack_ms, sent_at, acked_at
+                FROM academic_db.send_log
+                WHERE scenario = %s
+                ORDER BY id
+                LIMIT 20
+                """,
+                (scenario,),
+            )
+            send_rows = cur.fetchall()
+
+            cur.execute(
+                "SELECT COUNT(*) AS cnt FROM finance_db.fees WHERE scenario = %s",
+                (scenario,),
+            )
+            fee_cnt = int(cur.fetchone()["cnt"])
+
+            cur.execute(
+                """
+                SELECT log_id, message_id, mode, status, redelivered,
+                       sent_at, received_at, processed_at, note
+                FROM finance_db.integration_log
+                WHERE scenario = %s
+                ORDER BY log_id
+                LIMIT 20
+                """,
+                (scenario,),
+            )
+            log_rows = cur.fetchall()
+    finally:
+        conn.close()
+
+    print(f"\n=== Scenario Summary: {scenario} (fees rows: {fee_cnt}) ===")
+    print(f"send_log (showing up to 20 of {len(send_rows)}):")
+    for r in send_rows[:5]:
+        print(f"  {dict(r)}")
+    if len(send_rows) > 5:
+        print(f"  ... ({len(send_rows) - 5} more rows)")
+    print(f"integration_log (showing up to 20 of {len(log_rows)}):")
+    for r in log_rows[:10]:
+        print(f"  {dict(r)}")
+    if len(log_rows) > 10:
+        print(f"  ... ({len(log_rows) - 10} more rows)")
+
+
