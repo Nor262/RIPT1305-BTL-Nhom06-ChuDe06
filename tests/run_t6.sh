@@ -26,3 +26,16 @@ run_py -m academic.publisher --count 1 --scenario T6_NO_DEDUP
 echo "--- Step 3: Wait for Consumer crash before basic_ack ---"
 wait_consumer_exit 15
 run_py "$ROOT_DIR/tests/db_helper.py" --wait-scenario T6_NO_DEDUP --expected 1 --timeout 10
+
+echo "--- Step 4: Restart clean Consumer (CRASH_BEFORE_ACK=0); broker redelivers unacked message ---"
+start_consumer 50 0 0 0
+run_py "$ROOT_DIR/tests/db_helper.py" --wait-scenario T6_NO_DEDUP --expected 2 --timeout 15
+
+run_py "$ROOT_DIR/tests/db_helper.py" --assert-counts T6_NO_DEDUP \
+    --fees 2 --logs 2 --send-ok 1 --status-check SUCCESS=1 --status-check REDELIVERED=1
+run_py "$ROOT_DIR/tests/db_helper.py" --snapshot-fees T6_NO_DEDUP
+run_py "$ROOT_DIR/tests/db_helper.py" --show-scenario T6_NO_DEDUP
+
+echo "--- Step 5: Restoring UNIQUE(message_id) constraint after controlled experiment ---"
+run_py "$ROOT_DIR/tests/db_helper.py" --add-unique
+echo "=== T6 PASSED (2 duplicate fee rows observed & snapshotted; UNIQUE restored) ==="

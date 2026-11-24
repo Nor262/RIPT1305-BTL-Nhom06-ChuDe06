@@ -360,3 +360,155 @@ def show_scenario(scenario: str) -> None:
         print(f"  ... ({len(log_rows) - 10} more rows)")
 
 
+def assert_counts(
+    scenario: str,
+    fees: Optional[int],
+    logs: Optional[int],
+    send_ok: Optional[int],
+    send_fail: Optional[int],
+    status_checks: list[str],
+) -> None:
+    """Assert expected DB counts for a test scenario; raise AssertionError on mismatch."""
+    conn = _conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT COUNT(*) AS cnt FROM finance_db.fees WHERE scenario = %s",
+                (scenario,),
+            )
+            actual_fees = int(cur.fetchone()["cnt"])
+
+            cur.execute(
+                "SELECT COUNT(*) AS cnt FROM finance_db.integration_log WHERE scenario = %s",
+                (scenario,),
+            )
+            actual_logs = int(cur.fetchone()["cnt"])
+
+            cur.execute(
+                """
+                SELECT status, COUNT(*) AS cnt
+                FROM finance_db.integration_log
+                WHERE scenario = %s
+                GROUP BY status
+                """,
+                (scenario,),
+            )
+            status_map = {row["status"]: int(row["cnt"]) for row in cur.fetchall()}
+
+            cur.execute(
+                """
+                SELECT send_status, COUNT(*) AS cnt
+                FROM academic_db.send_log
+                WHERE scenario = %s
+                GROUP BY send_status
+                """,
+                (scenario,),
+            )
+            send_map = {row["send_status"]: int(row["cnt"]) for row in cur.fetchall()}
+    finally:
+        conn.close()
+
+    actual_send_ok = send_map.get("HTTP_OK", 0) + send_map.get("PUBLISHED_CONFIRMED", 0)
+    actual_send_fail = (
+        send_map.get("HTTP_ERROR", 0)
+        + send_map.get("CONN_REFUSED", 0)
+        + send_map.get("TIMEOUT", 0)
+        + send_map.get("PUBLISH_FAILED", 0)
+    )
+
+    failures: list[str] = []
+    if fees is not None and actual_fees != fees:
+        failures.append(f"fees count={actual_fees}, expected={fees}")
+    if logs is not None and actual_logs != logs:
+        failures.append(f"integration_log count={actual_logs}, expected={logs}")
+    if send_ok is not None and actual_send_ok != send_ok:
+        failures.append(f"send_ok count={actual_send_ok}, expected={send_ok}")
+    if send_fail is not None and actual_send_fail != send_fail:
+        failures.append(f"send_fail count={actual_send_fail}, expected={send_fail}")
+
+    for spec in status_checks:
+        if "=" not in spec:
+            raise ValueError(f"Invalid --status-check '{spec}', expected STATUS=COUNT")
+        st_name, expected_str = spec.split("=", 1)
+        expected_cnt = int(expected_str)
+        actual_cnt = status_map.get(st_name, 0)
+        if actual_cnt != expected_cnt:
+            failures.append(f"status[{st_name}]={actual_cnt}, expected={expected_cnt}")
+
+    if failures:
+        raise AssertionError(
+            f"Assertions failed for {scenario}: " + "; ".join(failures)
+        )
+    print(
+        f"[ASSERT OK] {scenario}: fees={actual_fees}, logs={actual_logs}, "
+        f"send_ok={actual_send_ok}, send_fail={actual_send_fail}, statuses={status_map}",
+        flush=True,
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Test helper for bai06.")
+    parser.add_argument("--wait-infra", action="store_true")
+    parser.add_argument("--reset-scenario", action="append", default=[])
+    parser.add_argument("--reset-all", action="store_true")
+    parser.add_argument("--drop-unique", action="store_true")
+    parser.add_argument("--add-unique", action="store_true")
+    parser.add_argument("--snapshot-fees", type=str, default=None)
+    parser.add_argument("--purge-queues", action="store_true")
+    parser.add_argument("--delete-queues", action="store_true")
+    parser.add_argument("--assert-no-consumers", action="store_true")
+    parser.add_argument("--queue-depth", type=str, default=None)
+    parser.add_argument("--wait-scenario", type=str, default=None)
+    parser.add_argument("--expected", type=int, default=1)
+    parser.add_argument("--timeout", type=float, default=30.0)
+    parser.add_argument("--show-scenario", type=str, default=None)
+    parser.add_argument("--assert-counts", type=str, default=None)
+    parser.add_argument("--fees", type=int, default=None)
+    parser.add_argument("--logs", type=int, default=None)
+    parser.add_argument("--send-ok", type=int, default=None)
+    parser.add_argument("--send-fail", type=int, default=None)
+    parser.add_argument("--status-check", action="append", default=[])
+    args = parser.parse_args()
+
+    if args.wait_infra:
+        wait_infra()
+    if args.assert_no_consumers:
+        assert_no_consumers()
+    if args.reset_all:
+        reset_all()
+    for sc in args.reset_scenario:
+        reset_scenario(sc)
+    if args.drop_unique:
+        drop_unique_index()
+    if args.add_unique:
+        add_unique_index()
+    if args.snapshot_fees:
+        snapshot_fees(args.snapshot_fees)
+    if args.purge_queues:
+        purge_queues()
+    if args.delete_queues:
+        delete_queues()
+    if args.queue_depth:
+        print(get_queue_depth(args.queue_depth))
+    if args.wait_scenario:
+        wait_scenario(args.wait_scenario, args.expected, args.timeout)
+    if args.show_scenario:
+        show_scenario(args.show_scenario)
+    if args.assert_counts:
+        assert_counts(
+            scenario=args.assert_counts,
+            fees=args.fees,
+            logs=args.logs,
+            send_ok=args.send_ok,
+            send_fail=args.send_fail,
+            status_checks=args.status_check,
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:
+        print(f"[db_helper] ERROR: {exc}", file=sys.stderr, flush=True)
+        sys.exit(1)
