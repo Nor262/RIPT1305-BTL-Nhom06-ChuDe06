@@ -1,1 +1,235 @@
-{"info": {"name": "Bai06 Finance API v1"}, "item": []}
+{
+  "info": {
+    "name": "Chủ đề 06 — Tích hợp Academic -> Finance (REST API & Kiểm tra DB)",
+    "_postman_id": "6b7e8a10-0606-4c11-9000-000000000006",
+    "description": "Bộ request Postman minh họa Cách (i) Đồng bộ qua REST API và kiểm tra dữ liệu/nhật ký Finance DB. Request #2 tự sinh UUID + timestamp mới trước mỗi lần chạy để có thể demo lặp lại nhiều lần.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "sampleMessageId",
+      "value": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeee0001",
+      "type": "string"
+    },
+    {
+      "key": "sampleCreatedAt",
+      "value": "2026-11-30T00:00:00.000Z",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Kiểm tra trạng thái Finance API (GET /health)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        }
+      }
+    },
+    {
+      "name": "2. Tạo khoản học phí hợp lệ (201 Created)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('sampleMessageId', pm.variables.replaceIn('{{$guid}}'));",
+              "pm.collectionVariables.set('sampleCreatedAt', new Date().toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 201 Created', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test('Status is SUCCESS', function () {",
+              "    pm.expect(pm.response.json().status).to.eql('SUCCESS');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message_id\": \"{{sampleMessageId}}\",\n  \"student_id\": \"SV001\",\n  \"course_id\": \"IT101\",\n  \"amount\": 1800000,\n  \"created_at\": \"{{sampleCreatedAt}}\",\n  \"scenario\": \"POSTMAN_DEMO\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/fees",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "fees"]
+        }
+      }
+    },
+    {
+      "name": "3. Gửi lại cùng message_id — Idempotency (200 DUPLICATE_SKIPPED)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Duplicate is skipped', function () {",
+              "    pm.expect(pm.response.json().status).to.eql('DUPLICATE_SKIPPED');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message_id\": \"{{sampleMessageId}}\",\n  \"student_id\": \"SV001\",\n  \"course_id\": \"IT101\",\n  \"amount\": 1800000,\n  \"created_at\": \"{{sampleCreatedAt}}\",\n  \"scenario\": \"POSTMAN_DEMO\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/fees",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "fees"]
+        }
+      }
+    },
+    {
+      "name": "4. Dữ liệu không hợp lệ amount=-500 (422 Unprocessable Content)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 422', function () {",
+              "    pm.response.to.have.status(422);",
+              "});",
+              "pm.test('Status is INVALID_PAYLOAD', function () {",
+              "    pm.expect(pm.response.json().status).to.eql('INVALID_PAYLOAD');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"message_id\": \"{{$guid}}\",\n  \"student_id\": \"SV002\",\n  \"course_id\": \"IT102\",\n  \"amount\": -500,\n  \"created_at\": \"{{$isoTimestamp}}\",\n  \"scenario\": \"POSTMAN_DEMO\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/fees",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "fees"]
+        }
+      }
+    },
+    {
+      "name": "5. Xem danh sách khoản học phí (GET /api/fees)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/fees?limit=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "fees"],
+          "query": [
+            {
+              "key": "limit",
+              "value": "20"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "6. Xem nhật ký tích hợp (GET /api/logs)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/logs?limit=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "logs"],
+          "query": [
+            {
+              "key": "limit",
+              "value": "20"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
