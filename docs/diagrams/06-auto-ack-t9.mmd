@@ -1,0 +1,22 @@
+sequenceDiagram
+    participant A as Academic (publisher.py)
+    participant MQ as RabbitMQ (fee.create)
+    participant C as Finance Consumer
+    participant DB as finance_db (fees & integration_log)
+
+    Note over A,DB: Gửi sẵn 5 tin vào fee.create khi Consumer tắt
+    A->>MQ: publish 5 messages (M1..M5)
+    MQ-->>A: Publisher Confirm (5/5)
+
+    alt AUTO_ACK=1 (prefetch_count=1 bị bỏ qua theo AMQP 0-9-1)
+        MQ->>C: Đẩy cả 5 tin & tự động xóa khỏi queue ngay khi gửi
+        Note over C: CRASH_DURING_PROCESS=1 → os._exit(1) trước khi ghi DB
+        Note over DB: Kết quả: 0/5 bản ghi được lưu (mất cả 5 tin vĩnh viễn)
+    else AUTO_ACK=0 (prefetch_count=1 + manual ack)
+        MQ->>C: Chỉ giao tin M1 (M2..M5 nằm chờ trên queue)
+        Note over C: CRASH_DURING_PROCESS=1 → os._exit(1) trước khi ghi DB & basic_ack
+        MQ-->>MQ: Requeue M1 (redelivered=true)
+        Note over C: Consumer chạy lại (CRASH_DURING_PROCESS=0)
+        MQ->>C: Giao M1 (redelivered=true) rồi lần lượt M2..M5
+        C->>DB: Lưu M1 (REDELIVERED=1) và M2..M5 (SUCCESS=4) → tổng 5/5 bản ghi
+    end

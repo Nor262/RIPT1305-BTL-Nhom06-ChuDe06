@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant A as Academic (publisher.py)
+    participant ADB as academic_db (send_log)
+    participant MQ as RabbitMQ (fee.create)
+    participant C as Finance Consumer
+    participant DB as finance_db (fees & integration_log)
+
+    Note over A,DB: Trường hợp T4 & T5: Consumer tắt (và RabbitMQ restart)
+    A->>MQ: publish(delivery_mode=2, mandatory=True)
+    MQ-->>A: Publisher Confirm (sau khi nhận & ghi đĩa)
+    A->>ADB: INSERT send_log (send_status=PUBLISHED_CONFIRMED)
+    Note over MQ: Tin nhắn lưu bền vững trên đĩa (durable=True + delivery_mode=2 + volume)
+    Note over MQ: Sống sót sau docker compose restart rabbitmq
+    Note over C: Consumer khởi động lại
+    MQ->>C: deliver (prefetch_count=1)
+    C->>DB: Transaction: INSERT fees + INSERT integration_log (SUCCESS) → COMMIT → ghi processed_at
+    DB-->>C: COMMIT OK
+    C->>MQ: basic_ack(delivery_tag)

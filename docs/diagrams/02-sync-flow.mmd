@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant A as Academic (client_sync.py)
+    participant ADB as academic_db (send_log)
+    participant API as Finance API (:8000)
+    participant DB as finance_db (fees & integration_log)
+
+    Note over A,DB: Trường hợp T1: Finance API hoạt động bình thường
+    A->>API: HTTP POST /api/fees (message_id, ...)
+    API->>API: Giả lập xử lý (FINANCE_DELAY_MS=50ms)
+    API->>DB: Transaction: INSERT fees + INSERT integration_log (SUCCESS) → COMMIT → ghi processed_at
+    DB-->>API: COMMIT OK
+    API-->>A: HTTP 201 Created (hoặc 200 DUPLICATE_SKIPPED)
+    A->>ADB: INSERT send_log (send_status=HTTP_OK)
+
+    Note over A,DB: Trường hợp T3: Finance API ngừng hoạt động
+    A->>API: HTTP POST /api/fees
+    API--xA: ConnectionRefusedError (thất bại ngay, mất nếu không retry)
+    A->>ADB: INSERT send_log (send_status=CONN_REFUSED)

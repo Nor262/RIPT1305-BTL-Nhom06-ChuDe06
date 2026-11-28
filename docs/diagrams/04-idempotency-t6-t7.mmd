@@ -1,0 +1,23 @@
+sequenceDiagram
+    participant A as Academic (publisher.py)
+    participant MQ as RabbitMQ (fee.create)
+    participant C as Finance Consumer
+    participant DB as finance_db (fees & integration_log)
+
+    A->>MQ: publish(M1, delivery_mode=2)
+    MQ-->>A: Publisher Confirm
+    MQ->>C: deliver(M1, redelivered=false)
+    C->>DB: Transaction: INSERT fees(M1) + INSERT log(SUCCESS) → COMMIT
+    Note over C: CRASH_BEFORE_ACK=1 → os._exit(1) trước basic_ack
+    MQ-->>MQ: Mất kết nối TCP → Requeue M1 (redelivered=true)
+    Note over C: Consumer khởi động lại (CRASH_BEFORE_ACK=0)
+    MQ->>C: deliver(M1, redelivered=true)
+
+    alt T6 (Thí nghiệm kiểm soát: tạm gỡ UNIQUE)
+        C->>DB: Transaction: INSERT fees(M1) → Thành công (2 bản ghi trùng!) + INSERT log(REDELIVERED, redelivered=1)
+        C->>MQ: basic_ack
+    else T7 (Thiết kế chuẩn: bật UNIQUE(message_id))
+        C->>DB: INSERT fees(M1) → IntegrityError 1062 → ROLLBACK Transaction 1
+        C->>DB: Transaction 2: INSERT log(DUPLICATE_SKIPPED, redelivered=1) → COMMIT
+        C->>MQ: basic_ack (tránh lặp vô hạn)
+    end

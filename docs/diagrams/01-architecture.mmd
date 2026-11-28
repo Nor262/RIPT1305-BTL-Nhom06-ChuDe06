@@ -1,0 +1,40 @@
+flowchart LR
+    subgraph Academic["Academic (Python trên Host)"]
+        CS["client_sync.py\n(Cách i - SYNC)"]
+        PUB["publisher.py\n(Cách ii - ASYNC)"]
+    end
+
+    subgraph ADB["MySQL: academic_db (academic_user)"]
+        SL[("send_log\n(sent_at, acked_at,\nacademic_ack_ms, send_status)")]
+        REF[("students / courses\n(dữ liệu giả lập)")]
+    end
+
+    subgraph MQ["Docker: RabbitMQ (5672 / UI 15672)"]
+        Q["Queue: fee.create\n(durable=True, DLX=fee.dlx)"]
+        DLX["Exchange: fee.dlx (direct)"]
+        DLQ["Queue: fee.create.dlq\n(durable=True)"]
+        Q -- "basic_nack(requeue=False)" --> DLX
+        DLX -- "routing_key: fee.create.dlq" --> DLQ
+    end
+
+    subgraph Finance["Finance (Python trên Host)"]
+        API["api.py (FastAPI :8000)\nPOST /api/fees"]
+        CON["consumer.py (Pika)\nprefetch=1, manual ack"]
+    end
+
+    subgraph FDB["MySQL: finance_db (finance_user)"]
+        FEES[("fees\nUNIQUE(message_id)")]
+        ILOG[("integration_log (append-only)\nsent_at, received_at,\nprocessed_at, redelivered, status")]
+    end
+
+    REF -. "đọc dữ liệu mẫu" .-> CS
+    REF -. "đọc dữ liệu mẫu" .-> PUB
+    CS -- "HTTP POST /api/fees" --> API
+    CS --> SL
+    PUB -- "publish (delivery_mode=2,\nPublisher Confirms)" --> Q
+    PUB --> SL
+    Q -- "consume" --> CON
+    API --> FEES
+    API --> ILOG
+    CON --> FEES
+    CON --> ILOG

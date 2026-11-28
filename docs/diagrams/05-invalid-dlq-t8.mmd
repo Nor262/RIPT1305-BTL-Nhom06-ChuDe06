@@ -1,0 +1,21 @@
+sequenceDiagram
+    participant A as Academic
+    participant API as Finance API (:8000)
+    participant MQ as RabbitMQ (fee.create)
+    participant DLQ as Dead-Letter Queue (fee.create.dlq)
+    participant C as Finance Consumer
+    participant DB as finance_db (fees & integration_log)
+
+    Note over A,DB: Nhánh ASYNC (T8_INVALID): RabbitMQ -> Consumer -> DLQ
+    A->>MQ: publish(payload lỗi)
+    MQ-->>A: Publisher Confirm (broker không kiểm tra schema nghiệp vụ)
+    MQ->>C: deliver
+    C->>C: JSONDecodeError / Pydantic ValidationError
+    C->>DB: INSERT integration_log (INVALID_PAYLOAD)
+    C->>MQ: basic_nack(requeue=False)
+    MQ->>DLQ: Chuyển sang DLX/DLQ (Consumer vẫn sống nhận tin tiếp theo)
+
+    Note over A,DB: Nhánh SYNC (T8_INVALID_SYNC): REST API trả lỗi tức thì
+    A->>API: HTTP POST /api/fees (payload lỗi)
+    API->>DB: INSERT integration_log (INVALID_PAYLOAD)
+    API-->>A: HTTP 422 Unprocessable Content
