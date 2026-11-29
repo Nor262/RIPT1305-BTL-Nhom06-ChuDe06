@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 1000 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="benchmark-chart-title benchmark-chart-desc" id="d-07-benchmark-chart-root">
+        <title id="benchmark-chart-title">So sánh Độ trễ Phản hồi Academic &amp; Tác vụ Đơn lẻ (ms)</title>
+        <desc id="benchmark-chart-desc">Biểu đồ cột nhóm so sánh thời gian phản hồi Academic và độ trễ xử lý đơn lẻ giữa REST API đồng bộ và RabbitMQ bất đồng bộ trên dữ liệu benchmark_data.csv.</desc>
+        <defs>
+      <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
+      #d-07-benchmark-chart-root { font-family: Geist, 'Be Vietnam Pro', 'Liberation Sans', sans-serif; color: #1e293b; }
+      #d-07-benchmark-chart-root .diagram-container { width: 100%; overflow-x: auto; }
+      @media print {
+#d-07-benchmark-chart-root .diagram-container { overflow-x: visible; }
+}</style>
+          <marker id="d-07-benchmark-chart-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#475569"/>
+          </marker>
+          <marker id="d-07-benchmark-chart-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#1d4ed8"/>
+          </marker>
+          <marker id="d-07-benchmark-chart-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#0f766e"/>
+          </marker>
+          <marker id="d-07-benchmark-chart-arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polyline points="0 0, 8 3, 0 6" fill="none" stroke="#475569" stroke-width="1.2"/>
+          </marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#ffffff"/>
+        <line x1="80" y1="40" x2="80" y2="420" stroke="#1e293b" stroke-width="1" stroke-opacity="0.25"/>
+        <line x1="80" y1="420" x2="960" y2="420" stroke="#1e293b" stroke-width="1" stroke-opacity="0.25"/>
+        <text x="24" y="230" fill="#475569" font-size="7" font-family="'Geist Mono', 'Liberation Mono', monospace" text-anchor="middle" letter-spacing="0.14em" transform="rotate(-90 24 230)">ĐỘ TRỄ (MS)</text>
+        <text x="72" y="423" fill="#475569" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace" text-anchor="end">0</text>
+        <line x1="80" y1="325" x2="960" y2="325" stroke="#1e293b" stroke-width="0.8" stroke-opacity="0.08"/>
+        <text x="72" y="328" fill="#475569" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace" text-anchor="end">25</text>
+        <line x1="80" y1="230" x2="960" y2="230" stroke="#1e293b" stroke-width="0.8" stroke-opacity="0.08"/>
+        <text x="72" y="233" fill="#475569" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace" text-anchor="end">50</text>
+        <line x1="80" y1="135" x2="960" y2="135" stroke="#1e293b" stroke-width="0.8" stroke-opacity="0.08"/>
+        <text x="72" y="138" fill="#475569" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace" text-anchor="end">75</text>
+        <line x1="80" y1="40" x2="960" y2="40" stroke="#1e293b" stroke-width="0.8" stroke-opacity="0.08"/>
+        <text x="72" y="43" fill="#475569" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace" text-anchor="end">100</text>
+        <rect x="112" y="182" width="72" height="238" fill="#ffffff"/>
+        <rect x="112" y="182" width="72" height="238" fill="#475569" stroke="#475569" stroke-width="1" fill-opacity="0.15"/>
+        <text x="148" y="174" fill="#475569" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace" text-anchor="middle">62.56</text>
+        <rect x="196" y="294" width="72" height="126" fill="#ffffff"/>
+        <rect x="196" y="294" width="72" height="126" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1" fill-opacity="0.12"/>
+        <text x="232" y="286" fill="#1d4ed8" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace" font-weight="600" text-anchor="middle">33.22</text>
+        <text x="190" y="444" fill="#1e293b" font-size="11" font-weight="600" font-family="Geist, 'Be Vietnam Pro', 'Liberation Sans', sans-serif" text-anchor="middle">1 req: Ack</text>
+        <rect x="332" y="214" width="72" height="206" fill="#ffffff"/>
+        <rect x="332" y="214" width="72" height="206" fill="#475569" stroke="#475569" stroke-width="1" fill-opacity="0.15"/>
+        <text x="368" y="206" fill="#475569" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace" text-anchor="middle">54.12</text>
+        <rect x="416" y="191" width="72" height="229" fill="#ffffff"/>
+        <rect x="416" y="191" width="72" height="229" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1" fill-opacity="0.12"/>
+        <text x="452" y="183" fill="#1d4ed8" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace" font-weight="600" text-anchor="middle">60.35</text>
+        <text x="410" y="444" fill="#1e293b" font-size="11" font-weight="600" font-family="Geist, 'Be Vietnam Pro', 'Liberation Sans', sans-serif" text-anchor="middle">1 req: E2E</text>
+        <rect x="552" y="140" width="72" height="280" fill="#ffffff"/>
+        <rect x="552" y="140" width="72" height="280" fill="#475569" stroke="#475569" stroke-width="1" fill-opacity="0.15"/>
+        <text x="588" y="132" fill="#475569" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace" text-anchor="middle">73.76</text>
+        <rect x="636" y="406" width="72" height="14" fill="#ffffff"/>
+        <rect x="636" y="406" width="72" height="14" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1" fill-opacity="0.12"/>
+        <text x="672" y="398" fill="#1d4ed8" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace" font-weight="600" text-anchor="middle">3.74</text>
+        <text x="630" y="444" fill="#1e293b" font-size="11" font-weight="600" font-family="Geist, 'Be Vietnam Pro', 'Liberation Sans', sans-serif" text-anchor="middle">100 req: Ack TB</text>
+        <rect x="772" y="94" width="72" height="326" fill="#ffffff"/>
+        <rect x="772" y="94" width="72" height="326" fill="#475569" stroke="#475569" stroke-width="1" fill-opacity="0.15"/>
+        <text x="808" y="86" fill="#475569" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace" text-anchor="middle">85.83</text>
+        <rect x="856" y="392" width="72" height="28" fill="#ffffff"/>
+        <rect x="856" y="392" width="72" height="28" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1" fill-opacity="0.12"/>
+        <text x="892" y="384" fill="#1d4ed8" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace" font-weight="600" text-anchor="middle">7.46</text>
+        <text x="850" y="444" fill="#1e293b" font-size="11" font-weight="600" font-family="Geist, 'Be Vietnam Pro', 'Liberation Sans', sans-serif" text-anchor="middle">100 req: Ack P95</text>
+        <line x1="80" y1="468" x2="960" y2="468" stroke="#1e293b" stroke-width="0.8" stroke-opacity="0.14"/>
+        <rect x="80" y="482" width="10" height="10" rx="2" fill="#475569" stroke="#475569" stroke-width="1" fill-opacity="0.15"/>
+        <text x="96" y="490" fill="#475569" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace">Cách (i) Đồng bộ REST API</text>
+        <rect x="300" y="482" width="10" height="10" rx="2" fill="#1d4ed8" stroke="#1d4ed8" stroke-width="1" fill-opacity="0.12"/>
+        <text x="316" y="490" fill="#1d4ed8" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace">Cách (ii) Bất đồng bộ RabbitMQ</text>
+        <text x="960" y="490" fill="#64748b" font-size="8" font-family="'Geist Mono', 'Liberation Mono', monospace" text-anchor="end">Nguồn: benchmark_data.csv (FINANCE_DELAY_MS=50ms)</text>
+      </svg>
