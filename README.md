@@ -21,7 +21,7 @@ bai06/
 ├─ academic/                 # client_sync.py (REST), publisher.py (RabbitMQ), db.py
 ├─ finance/                  # api.py (FastAPI), consumer.py (Pika), db.py
 ├─ tests/                    # db_helper.py, report.py, run_t1..t9.sh, run_all.sh, postman_collection.json
-└─ docs/                     # diagrams.md, report_outline.md, benchmark_report.md/.csv, screenshots/
+└─ docs/                     # diagrams.md, report_outline.md, benchmark_report.md, benchmark_data.csv, BAO_CAO_CHU_DE_06.md, screenshots/
 ```
 
 ---
@@ -33,11 +33,12 @@ bai06/
 - **Docker Engine** & **Docker Compose v2** (`docker compose version`)
 - **Python 3.10 – 3.12** (khuyến nghị; có sẵn `venv` và `pip`)
 - **Bash** (Linux/macOS mặc định; trên Windows dùng Git Bash)
+- **`curl`** (hoặc trình duyệt / Postman để gọi thử API ở Mục 3 & 5)
 - **Các cổng mạng cần trống:** `3306` (MySQL), `5672` (RabbitMQ AMQP), `15672` (RabbitMQ Management UI), `8000` (Finance REST API)
 
 ### 2.2. Khởi tạo hạ tầng & Môi trường Python
 
-Di chuyển vào thư mục dự án (`cd bai06` nếu đang ở thư mục gốc repo):
+Tại thư mục gốc dự án (nơi chứa `docker-compose.yml`):
 
 1. **Khởi động Docker (RabbitMQ + MySQL):**
    ```bash
@@ -45,7 +46,7 @@ Di chuyển vào thư mục dự án (`cd bai06` nếu đang ở thư mục gố
    docker compose up -d
    docker compose ps
    ```
-   Đợi cả `bai06-rabbitmq` và `bai06-mysql` đạt trạng thái `healthy`. Khi volume `mysql_data` khởi tạo lần đầu, MySQL tự động nạp `sql/schema.sql` (tạo `academic_db`, `finance_db`, và hai user phân quyền `academic_user` / `finance_user`) và `sql/seed.sql` (20 sinh viên, 5 học phần mẫu).
+   Đợi cả `bai06-rabbitmq` và `bai06-mysql` đạt trạng thái `healthy` (có thể chạy `.venv/bin/python tests/db_helper.py --wait-infra` sau Bước 2; trên Windows Git Bash dùng `.venv/Scripts/python`). Khi volume `mysql_data` khởi tạo lần đầu, MySQL tự động nạp `sql/schema.sql` (tạo `academic_db`, `finance_db`, và hai user phân quyền `academic_user` / `finance_user`) và `sql/seed.sql` (20 sinh viên, 5 học phần mẫu).
    - RabbitMQ Management UI: `http://localhost:15672` (`guest` / `guest`).
 
 2. **Tạo môi trường ảo Python và cài đặt thư viện:**
@@ -76,7 +77,7 @@ Di chuyển vào thư mục dự án (`cd bai06` nếu đang ở thư mục gố
 
 ### 2.4. Khắc phục sự cố thường gặp
 
-- **Lỗi `406 PRECONDITION_FAILED` trên RabbitMQ:** Xảy ra nếu queue `fee.create` từng tồn tại trước đó với cấu hình khác (thiếu `x-dead-letter-exchange`). Xóa queue cũ hoặc reset volume Docker (sau khi đã tạo `.venv`):
+- **Lỗi `406 PRECONDITION_FAILED` trên RabbitMQ:** Xảy ra nếu queue `fee.create` từng tồn tại trước đó với cấu hình khác (thiếu `x-dead-letter-exchange`). Xóa queue cũ hoặc reset volume Docker (sau khi đã tạo `.venv`; trên Windows Git Bash thay `.venv/bin/python` bằng `.venv/Scripts/python`):
   ```bash
   .venv/bin/python tests/db_helper.py --delete-queues
   # Hoặc reset toàn bộ dữ liệu Docker:
@@ -116,7 +117,7 @@ Mở các terminal tại `bai06/` (đã kích hoạt `source .venv/bin/activate`
 ## 4. Chạy bộ kiểm thử tự động T1–T9 & Xuất báo cáo số liệu
 
 > **Lưu ý quan trọng trước khi chạy test tự động:**
-> 1. **Dừng toàn bộ tiến trình thủ công** ở Mục 3 (`uvicorn finance.api` và `finance.consumer`) để tránh xung đột cổng và tránh consumer chạy nền tiêu thụ nhầm tin nhắn của T4–T9.
+> 1. **Dừng toàn bộ tiến trình thủ công** ở Mục 3 (`uvicorn finance.api` và `finance.consumer`) để tránh xung đột cổng và tránh consumer chạy nền tiêu thụ nhầm thông điệp của T4–T9.
 > 2. `bash tests/run_all.sh` sẽ tự động làm sạch các bảng log/`fees`, chạy tuần tự `T1–T9` và ghi đè [docs/benchmark_report.md](docs/benchmark_report.md) cùng [docs/benchmark_data.csv](docs/benchmark_data.csv).
 
 ```bash
@@ -133,23 +134,23 @@ Hoặc chạy riêng từng kịch bản:
 - `bash tests/run_t1.sh` — 1 và 100 yêu cầu SYNC (đo phản hồi Academic và độ trễ đầu-cuối).
 - `bash tests/run_t2.sh` — 1 và 100 thông điệp ASYNC (so sánh với T1).
 - `bash tests/run_t3.sh` — Tắt Finance API, gửi 5 yêu cầu SYNC (`CONN_REFUSED`).
-- `bash tests/run_t4.sh --pause` — Tắt Consumer, gửi 20 tin, tạm dừng để chụp ảnh `Ready = 20` trên Management UI (`http://localhost:15672`), sau đó bật Consumer xử lý đủ 20/20.
-- `bash tests/run_t5.sh` — Tắt Consumer, gửi 5 tin, `docker compose restart rabbitmq`, chứng minh còn nguyên 5 tin và xử lý đủ khi Consumer chạy lại.
+- `bash tests/run_t4.sh --pause` — Tắt Consumer, gửi 20 thông điệp, tạm dừng để chụp ảnh `Ready = 20` trên Management UI (`http://localhost:15672`), sau đó bật Consumer xử lý đủ 20/20.
+- `bash tests/run_t5.sh` — Tắt Consumer, gửi 5 thông điệp, `docker compose restart rabbitmq`, chứng minh còn nguyên 5 thông điệp và xử lý đủ khi Consumer chạy lại.
 - `bash tests/run_t6.sh` — **Thí nghiệm có kiểm soát:** Tạm gỡ `UNIQUE(message_id)` + `CRASH_BEFORE_ACK=1` để chứng minh hậu quả thiếu idempotency (sinh 2 bản ghi trùng, `REDELIVERED`), sau đó tự động khôi phục `UNIQUE(message_id)`.
 - `bash tests/run_t7.sh` — Bật `UNIQUE(message_id)` + `CRASH_BEFORE_ACK=1` để chứng minh chống lặp (`DUPLICATE_SKIPPED`, chỉ còn 1 bản ghi).
-- `bash tests/run_t8.sh` — Gửi 3 tin lỗi ASYNC (JSON hỏng, thiếu `amount`, `amount=-500`) + 1 tin hợp lệ (`basic_nack(requeue=False)` đẩy 3 tin vào `fee.create.dlq`), đồng thời kiểm chứng REST API trả HTTP `422` cho 3 payload lỗi (thiếu trường, `amount=-500`, UUID sai).
-- `bash tests/run_t9.sh` — So sánh lô **5 tin** khi Consumer crash giữa lúc xử lý (`CRASH_DURING_PROCESS=1`): `AUTO_ACK=1` (`400 ms`) mất cả 5/5 tin (do bỏ qua `prefetch_count=1`) vs `AUTO_ACK=0` (`200 ms`) bảo toàn đủ 5/5 tin.
+- `bash tests/run_t8.sh` — Gửi 3 thông điệp lỗi ASYNC (JSON hỏng, thiếu `amount`, `amount=-500`) + 1 thông điệp hợp lệ (`basic_nack(requeue=False)` đẩy 3 thông điệp vào `fee.create.dlq`), đồng thời kiểm chứng REST API trả HTTP `422` cho 3 payload lỗi (thiếu trường, `amount=-500`, UUID sai).
+- `bash tests/run_t9.sh` — So sánh lô **5 thông điệp** khi Consumer crash giữa lúc xử lý (`CRASH_DURING_PROCESS=1`): `AUTO_ACK=1` (`400 ms`) mất cả 5/5 thông điệp (do bỏ qua `prefetch_count=1`) vs `AUTO_ACK=0` (`200 ms`) bảo toàn đủ 5/5 thông điệp.
 
 ---
 
 ## 5. Demo bằng Postman
 
-Import file [tests/postman_collection.json](tests/postman_collection.json) vào Postman khi `finance.api` đang chạy. Request #2 có Pre-request Script tự sinh `sampleMessageId` và `sampleCreatedAt` mới ở mỗi lần gửi nên có thể demo lặp lại nhiều lần không bị kẹt trùng:
+Import file [tests/postman_collection.json](tests/postman_collection.json) vào Postman khi `finance.api` đang chạy. Request #2 có Pre-request Script tự sinh `sampleMessageId` và `sampleCreatedAt` mới ở mỗi lần gửi nên có thể demo lặp lại nhiều lần không bị trùng lặp dữ liệu:
 
 1. `1. Kiểm tra trạng thái Finance API (GET /health)` → `200 OK`
 2. `2. Tạo khoản học phí hợp lệ (201 Created)` → `201 Created` (`SUCCESS`)
 3. `3. Gửi lại cùng message_id — Idempotency (200 DUPLICATE_SKIPPED)` *(chạy ngay sau #2)* → `200 OK` (`DUPLICATE_SKIPPED`)
-4. `4. Dữ liệu không hợp lệ amount=-500 (422 Unprocessable Content)` → `422` (`INVALID_PAYLOAD`)
+4. `4. Dữ liệu không hợp lệ amount=-500 (422 Unprocessable Entity)` → `422` (`INVALID_PAYLOAD`)
 5. `5. Xem danh sách khoản học phí (GET /api/fees)` → `200 OK`
 6. `6. Xem nhật ký tích hợp (GET /api/logs)` → `200 OK`
 
@@ -158,7 +159,7 @@ Import file [tests/postman_collection.json](tests/postman_collection.json) vào 
 ## 6. Dọn dẹp & Chạy lại từ đầu
 
 ```bash
-# Xóa dữ liệu test trong DB & purge queue (giữ container)
+# Xóa dữ liệu test trong DB & purge queue (giữ container; trên Windows dùng .venv/Scripts/python)
 .venv/bin/python tests/db_helper.py --reset-all
 
 # Hoặc dừng và xóa sạch toàn bộ container + volume dữ liệu

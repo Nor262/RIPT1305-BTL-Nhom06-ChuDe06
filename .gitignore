@@ -2,3 +2,11 @@
 .venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+tests/.t6_snapshot.json
+docs/build_report.py
+docs/capture_suite.py
+docs/generate_diagrams.py
+docs/render_mermaid.py
+docs/diagrams/*.html
+docs/assets/

@@ -6,6 +6,8 @@ Tài liệu liên quan: [Báo cáo Word](BAO_CAO_CHU_DE_06.md) | [Kịch bản D
 
 ## 1. Phân bổ thời lượng & Chia vai (Khung 18 phút / mục tiêu 15–20 phút)
 
+- **Quy ước thành viên Nhóm 6:** **TV1** = Trần Nhật Phúc (`B24DCCC229`, Trưởng nhóm) · **TV2** = Nguyễn Chí Tâm (`B24DCCC241`) · **TV3** = Lê Duy Mạnh (`B24DCCC191`).
+
 | Giai đoạn | Thời lượng | Mốc giờ | Phụ trách | Nội dung chính |
 | :--- | :---: | :---: | :---: | :--- |
 | **Phần 1: Lý thuyết & Kiến trúc** | 5,0 phút | `00:00 – 05:00` | **TV1** | Slide 1–5: Đặt vấn đề Academic → Finance, liên hệ RIPT1305, 3 điểm chứng minh, kiến trúc 2 DB độc lập, cấu hình RabbitMQ bền vững |
@@ -27,8 +29,8 @@ Tài liệu liên quan: [Báo cáo Word](BAO_CAO_CHU_DE_06.md) | [Kịch bản D
   - Học phần: Nhập môn Tích hợp Hệ thống (`RIPT1305`) — Chủ đề 06
   - Nghiệp vụ thực nghiệm: **Academic** (Đào tạo) → gửi yêu cầu tạo khoản học phí → **Finance** (Tài chính)
   - 3 mục tiêu chứng minh: **Sẵn sàng (Availability)** · **Không mất tin (Durability)** · **Chống xử lý lặp (Idempotency)**
-  - Danh sách thành viên nhóm (TV1, TV2, TV3)
-- **Hình ảnh / Sơ đồ đính kèm:** Logo PTIT ([docs/assets/ptit_logo.png](assets/ptit_logo.png))
+  - Nhóm 6: Trần Nhật Phúc (`B24DCCC229`), Nguyễn Chí Tâm (`B24DCCC241`), Lê Duy Mạnh (`B24DCCC191`)
+- **Hình ảnh / Sơ đồ đính kèm:** Logo Học viện Công nghệ Bưu chính Viễn thông (PTIT)
 - **Liên hệ bài giảng RIPT1305:**
   - *Slide Tiết 1 (tr. 4, 16–17):* Mở đầu môn học bằng chính bài toán thực tế tại trường: *"Sinh viên đăng ký học phần ở Đào tạo — sau khi đăng ký thành công, chuyện gì xảy ra tiếp theo?"* → Nếu Đào tạo không tích hợp với Tài chính, sinh viên đăng ký xong không có hóa đơn đóng học phí.
 - **Lời thoại mẫu (TV1):**
@@ -138,7 +140,7 @@ Tài liệu liên quan: [Báo cáo Word](BAO_CAO_CHU_DE_06.md) | [Kịch bản D
   - Tham số đo: `FINANCE_DELAY_MS = 50 ms`, 1 Finance API (SYNC) vs 1 Finance Consumer (ASYNC)
   - **1 yêu cầu đơn lẻ (`T1_SYNC_1` vs `T2_ASYNC_1`):**
     - Phản hồi Academic (`academic_ack_ms`): **62,56 ms** (SYNC) vs **33,22 ms** (ASYNC — nhanh hơn **1,9×**)
-    - Xử lý đầu–cuối (`end_to_end_ms`): **54,12 ms** (SYNC) vs **60,35 ms** (ASYNC — overhead qua Broker ~10 ms)
+    - Xử lý đầu–cuối (`end_to_end_ms`): **54,12 ms** (SYNC) vs **60,35 ms** (ASYNC — gồm 50 ms giả lập + ~10 ms overhead qua Broker/DB, chênh +6,23 ms so với SYNC)
   - **Tải dồn 100 yêu cầu (`T1_SYNC_100` vs `T2_ASYNC_100`):**
     - Phản hồi Academic TB (`academic_ack_ms`): **73,76 ms** (P95 `85,83 ms`) vs **3,74 ms** (P95 `7,46 ms`) → **nhanh hơn 19,7×**!
     - Tổng thời gian Academic gửi xong 100 tin (`acad_wall_ms`): **7379,26 ms** (7,4 giây) vs **377,51 ms** (0,38 giây)

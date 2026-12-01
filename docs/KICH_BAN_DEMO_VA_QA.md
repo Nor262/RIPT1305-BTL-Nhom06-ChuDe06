@@ -9,14 +9,15 @@ Tài liệu liên quan: [Kịch bản Slide Thuyết trình](KICH_BAN_SLIDE_THUY
 Thực hiện trước khi trình bày để chắc chắn máy chạy mượt, không dính lỗi vặt lúc lên chiếu:
 
 1. **Mở sẵn 2 cửa sổ trên cùng một màn hình (hoặc 2 workspace cạnh nhau để Alt-Tab nhanh):**
-   - **Cửa sổ 1 — Terminal (Ghostty):** Phóng to toàn màn hình, chỉnh cỡ chữ to (`Ctrl` + `+` lên mức ~`13–14pt`) để cuối lớp đọc rõ từng dòng. Trỏ sẵn `cd /home/nor/Storage/Projects/BTL_THHT/bai06`.
+   - **Cửa sổ 1 — Terminal (ví dụ Ghostty):** Phóng to toàn màn hình, chỉnh cỡ chữ to (`Ctrl` + `+` lên mức ~`13–14pt`) để cuối lớp đọc rõ từng dòng. Trỏ sẵn `cd <thư_mục_dự_án>/bai06`.
    - **Cửa sổ 2 — Google Chrome:**
      - **Tab 1:** `http://127.0.0.1:15672/#/queues` — đăng nhập sẵn `guest` / `guest`, bấm cột `Refresh every 5 seconds`.
      - **Tab 2:** `http://127.0.0.1:8000/docs` (Swagger UI — dùng cho Bước 0 khi bật tạm API) hoặc mở sẵn **Postman** import file `tests/postman_collection.json`.
+   - **Quy ước thành viên Nhóm 6:** **TV1** = Trần Nhật Phúc (`B24DCCC229`) · **TV2** = Nguyễn Chí Tâm (`B24DCCC241`) · **TV3** = Lê Duy Mạnh (`B24DCCC191`).
 2. **Kiểm tra hạ tầng Docker, MySQL, RabbitMQ và cổng `8000` đang rảnh:**
 
 ```bash
-cd /home/nor/Storage/Projects/BTL_THHT/bai06
+cd <thư_mục_dự_án>/bai06
 docker compose up -d && docker compose ps
 .venv/bin/python tests/db_helper.py --wait-infra
 .venv/bin/python tests/db_helper.py --add-unique --purge-queues --reset-all
@@ -223,7 +224,7 @@ ss -tlnp | grep 8000 || echo "Port 8000 is free"
    - **Step 1 & 2 (Nhánh ASYNC):** `publisher.py --raw-json` cố tình bỏ qua Pydantic ở phía client để gửi thẳng 3 bản tin hỏng qua RabbitMQ: (1) `{bad json` (lỗi cú pháp JSON), (2) thiếu trường `amount`, (3) `amount = -500`; ngay sau đó gửi 1 tin hợp lệ thứ 4.
      - Trên RabbitMQ: Broker **chỉ đóng vai trò vận chuyển, không kiểm tra schema JSON**, nên trả `Publisher Confirm` cho cả 4/4 tin (`Academic OK = 4`).
      - Tại `consumer.py`: 3 tin đầu văng `json.JSONDecodeError` hoặc `ValidationError`; Consumer ghi log `INVALID_PAYLOAD` rồi gọi **`ch.basic_nack(delivery_tag=..., requeue=False)`**. Nhờ queue `fee.create` được khai báo sẵn tham số `x-dead-letter-exchange: fee.dlx`, RabbitMQ tự động định tuyến cả 3 tin hỏng sang `fee.create.dlq`. Consumer **không bị crash** mà tiếp tục xử lý tin #4 hợp lệ (`fees = 1`).
-   - **Step 3 (Nhánh SYNC):** gửi 3 payload lỗi tương tự qua REST API → FastAPI bắt ngay và trả `HTTP 422` cả 3 lần (`fees = 0`, `INVALID_PAYLOAD = 3`).
+   - **Step 3 (Nhánh SYNC):** gửi 3 payload lỗi (thiếu trường, `amount=-500`, UUID không hợp lệ) qua REST API → FastAPI bắt ngay và trả `HTTP 422` cả 3 lần (`fees = 0`, `INVALID_PAYLOAD = 3`).
 3. **Tại sao cần phải làm như thế:**
    - Trong thực tế, dữ liệu lỗi (*poison pill*) chắc chắn sẽ xuất hiện khi nâng cấp phiên bản giữa các phân hệ. Cần chứng minh Consumer biết cách cô lập tin lỗi ra DLQ để dây chuyền xử lý chính không bao giờ bị ách tắc, đồng thời đối chiếu sự khác biệt với REST (báo lỗi ngay `422` cho người gọi).
 4. **Nếu làm khác thì sao (rất hay được hỏi):**
